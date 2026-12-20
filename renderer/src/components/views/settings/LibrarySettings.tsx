@@ -66,7 +66,7 @@ export function LibrarySettings() {
 
   const handleRemove = (id: string, label: string) => {
     setConfirmDialogMessage(`Remove catalog source "${label}"? Its games leave the library (metadata already saved stays).`);
-    setConfirmDialogOnConfirm(() => () => void withBusy(id, () => removeCatalogSource(id)));
+    setConfirmDialogOnConfirm(() => void withBusy(id, () => removeCatalogSource(id)));
     setConfirmDialogOpen(true);
   };
 
@@ -388,7 +388,7 @@ export function LibrarySettings() {
                             <button
                               onClick={() => {
                                 setConfirmDialogMessage(`Ignore ${m.titleId} (${m.title})? It stays out of future enrichment runs.`);
-                                setConfirmDialogOnConfirm(() => () => {
+                                setConfirmDialogOnConfirm(() => {
                                   void (async () => {
                                     await ignoreMiss(m.titleId, m.title);
                                     if (expandedId === m.titleId) setExpandedId(null);
