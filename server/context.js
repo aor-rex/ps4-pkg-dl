@@ -13,6 +13,7 @@ const { DownloadManager } = require('../main/downloader/manager');
 const { Extractor } = require('../main/extractor/extractor');
 const { NotificationManager } = require('../main/notifications');
 const { ArchiveProvider } = require('./archiveProvider');
+const { normalizeCookieHeader } = require('./cookies');
 
 function bootstrapContext() {
   dbManager.initialize();
@@ -62,7 +63,8 @@ function bootstrapContext() {
   });
 
   function iaHeaders(cookie) {
-    if (cookie && String(cookie).trim()) return { Cookie: String(cookie).trim() };
+    const header = normalizeCookieHeader(cookie);
+    if (header) return { Cookie: header };
     return null;
   }
 
@@ -542,9 +544,7 @@ function bootstrapContext() {
     if (patch.catalogTtlHours) archive.ttlHours = patch.catalogTtlHours;
     if (patch.iaCookie !== undefined && patch.iaCookie !== '***set***') {
       try {
-        downloadManager.setDefaultHeaders(
-          patch.iaCookie && String(patch.iaCookie).trim() ? { Cookie: String(patch.iaCookie).trim() } : null
-        );
+        downloadManager.setDefaultHeaders(iaHeaders(patch.iaCookie));
       } catch (error) {
         logIgnored('applySettingsPatch iaCookie', error);
       }
