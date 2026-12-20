@@ -149,7 +149,7 @@ export default function BottomDownloadBar() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)', fontSize: '14px', fontWeight: 600 }}>{dl.gameTitle}</div>
                         <div className="text-xs mt-1" style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-                          {[dl.region ? `[${dl.region}]` : '', dl.version ? `v${dl.version}` : '', dl.size].filter(Boolean).join(' · ') || `Source: ${dl.source}`}
+                          {[dl.region ? `[${dl.region}]` : '', dl.version ? `v${dl.version}` : '', dl.size].filter(Boolean).join(' · ') || `Source: ${dl.source || 'Unknown'}`}
                         </div>
                       </div>
                     </div>
@@ -179,6 +179,9 @@ export default function BottomDownloadBar() {
                   ) : null}
                   {dl.status === 'extracting' && (
                     <div className="mt-1 text-xs" style={{ color: 'var(--warning)', fontSize: '12px' }}>Extracting archive...</div>
+                  )}
+                  {dl.status === 'failed' && dl.error && (
+                    <div className="mt-1 text-xs" style={{ color: 'var(--error)', fontSize: '12px' }}>{dl.error}</div>
                   )}
                   {dl.status === 'completed' && (
                     <div className="mt-1 text-xs" style={{ color: 'var(--text-muted)', fontSize: '12px' }}>Saved to download folder</div>

@@ -182,7 +182,7 @@ function bootstrapContext() {
           source: 'archive-fpkgi',
           gameTitle: title,
         });
-        meta.set(id, { historyId: row.id, titleId, title, pkgUrl: url, cover, region, version, size });
+        meta.set(id, { historyId: row.id, titleId, title, pkgUrl: url, cover, region, version, size, source: row.mirror_host || 'archive-fpkgi' });
         restored++;
       } catch (error) {
         logIgnored('hydrateInterrupted row restore', error);
@@ -230,7 +230,7 @@ function bootstrapContext() {
           filename: path.basename(row.filepath),
         });
         if (!meta.has(id)) {
-          meta.set(id, { historyId: row.id, titleId: null, title, pkgUrl: url, cover, region: null, version: null, size: null });
+          meta.set(id, { historyId: row.id, titleId: null, title, pkgUrl: url, cover, region: null, version: null, size: null, source: row.mirror_host || 'archive-fpkgi' });
         }
       } catch (error) {
         logIgnored('hydrateCompleted row restore', error);
@@ -331,7 +331,7 @@ function bootstrapContext() {
    * @param {{pkgUrl,titleId,title,filename,sizeBytes}} input
    */
   function queuePkgDownload(input = {}) {
-    const { pkgUrl, title, titleId, filename, cover, region, version, size, force } = input;
+    const { pkgUrl, title, titleId, filename, cover, region, version, size, force, source } = input;
     if (!pkgUrl) throw new Error('pkgUrl is required');
     // Already live? Return the existing job instead of a duplicate.
     if (!force) {
@@ -395,7 +395,7 @@ function bootstrapContext() {
     } catch (error) {
       logIgnored('queuePkgDownload history create', error);
     }
-    meta.set(id, { historyId, titleId: titleId || null, title: title || null, pkgUrl, cover: cover || null, region: region || null, version: version || null, size: size || null });
+    meta.set(id, { historyId, titleId: titleId || null, title: title || null, pkgUrl, cover: cover || null, region: region || null, version: version || null, size: size || null, source: source || 'archive-fpkgi' });
     return { id, historyId };
   }
 
@@ -418,6 +418,9 @@ function bootstrapContext() {
       id: s.id,
       label: s.label || s.filename || 'Download',
       title: displayTitle(m, s),
+      gameTitle: m.title || s.gameTitle || null,
+      source: m.source || s.source || null,
+      fileType: 'PKG',
       titleId: m.titleId || null,
       cover: m.cover || null,
       region: m.region || null,

@@ -41,11 +41,11 @@ export function uiToDownload(d: UiDownload): Download {
   return {
     id: d.id,
     gameId: d.gameId ?? '',
-    gameTitle: d.gameTitle,
-    fileType: d.fileType,
-    size: d.size,
-    sizeBytes: d.sizeBytes,
-    source: d.source,
+    gameTitle: d.gameTitle ?? '',
+    fileType: d.fileType ?? 'PKG',
+    size: d.size ?? '',
+    sizeBytes: d.sizeBytes ?? 0,
+    source: d.source ?? '',
     progress: d.progress,
     speed: formatSpeed(d.speed),
     eta: formatEta(d.eta),
@@ -55,6 +55,7 @@ export function uiToDownload(d: UiDownload): Download {
     cover: d.cover ?? undefined,
     region: d.region ?? undefined,
     version: d.version ?? undefined,
+    error: d.error ?? undefined,
   };
 }
 

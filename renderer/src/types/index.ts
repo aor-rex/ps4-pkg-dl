@@ -58,6 +58,7 @@ export interface Download {
   region?: string | null;
   version?: string | null;
   extractProgress?: number;
+  error?: string | null;
 }
 
 export interface Settings {
