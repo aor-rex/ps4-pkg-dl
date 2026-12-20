@@ -1,5 +1,26 @@
 # Changelog
 
+## [v1.1.0-beta.2] - 2026-12-20 (beta)
+
+Second beta toward v1.1.0: one card per game in the library, a correctness pass across downloads and caching, and a redesigned landing page.
+
+### Library
+- One card per game: the same CUSA from several catalog sources/regions/versions collapses to the best variant (higher version → real cover → USA/EUR/JAP), while the detail view still lists every variant
+- Page totals count unique games; `groupVariants: false` opts out for raw variant lists
+
+### Fixes
+- Downloads record the real completed file path (previously doubled, so completed history could not rehydrate after restart) and cancel now deletes partial files
+- `resumeAll` respects the concurrency limit and slot accounting
+- Clear Cache actually clears the enrichment cache and resets backfill state
+- Auto-extract no longer reports a failed extraction as success
+- A failed catalog source keeps its previously loaded games, and a fully failed refresh stays stale so it retries
+- Extracting a multi-volume archive no longer deletes other archives' volumes
+- Settings side effects (archive.org cookie, concurrency, RAWG config, notifications) apply immediately in the desktop app
+- Loading a catalog adds a source instead of replacing the whole list (CLI/IPC)
+
+### Site
+- Landing page redesign: terminal install hero, three-column bento, real screenshots
+
 ## [v1.1.0-beta.1] - 2026-09-15 (beta)
 
 First beta toward v1.1.0: landing page, codebase health, and a visual program. No breaking changes; Stable channel unaffected.
