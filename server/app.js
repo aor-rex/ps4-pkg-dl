@@ -456,35 +456,7 @@ function createApp(ctx) {
       if (SECRET_KEYS.includes(k) && (v === '***set***' || v === undefined)) continue;
       ctx.settings.set(k, v);
     }
-    if (patch.catalogTtlHours) ctx.archive.ttlHours = patch.catalogTtlHours;
-    if (patch.iaCookie !== undefined && patch.iaCookie !== '***set***') {
-      try {
-        ctx.downloadManager.setDefaultHeaders(
-          patch.iaCookie && String(patch.iaCookie).trim() ? { Cookie: String(patch.iaCookie).trim() } : null
-        );
-      } catch (error) {
-        ctx.logger.warn(`[api] ignored failure applying iaCookie: ${error.message}`);
-      }
-    }
-    if ((patch.rawgApiKey !== undefined && patch.rawgApiKey !== '***set***') || patch.metadataTtlDays) {
-      try {
-        ctx.metadata.refreshConfig();
-      } catch (error) {
-        ctx.logger.warn(`[api] ignored failure refreshing metadata config: ${error.message}`);
-      }
-    }
-    if (patch.maxConcurrentDownloads) {
-      try {
-        ctx.downloadManager.setMaxConcurrent(patch.maxConcurrentDownloads);
-      } catch (error) {
-        ctx.logger.warn(`[api] ignored failure applying maxConcurrentDownloads: ${error.message}`);
-      }
-    }
-    try {
-      if (ctx.syncNotificationPrefs) ctx.syncNotificationPrefs();
-    } catch (error) {
-      ctx.logger.warn(`[api] ignored failure syncing notification prefs: ${error.message}`);
-    }
+    ctx.applySettingsPatch(patch);
     res.json(publicSettings());
   });
 

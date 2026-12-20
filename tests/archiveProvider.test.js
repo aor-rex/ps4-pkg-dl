@@ -88,3 +88,42 @@ test('groupVariants: false returns every raw variant', async () => {
   assert.equal((await p.list()).total, 1);
   assert.equal((await p.list({ groupVariants: false })).total, 2);
 });
+
+test('a failed refresh keeps the source games and the old freshness stamp', async () => {
+  const p = new ArchiveProvider({ catalogs: [] });
+  p.sources = [{ id: 's1', type: 'url', location: 'https://x/one.json', label: 'one', enabled: true }];
+  p._sourceGames.set('s1', [{ pkgUrl: 'https://x/kept.pkg', title: 'Kept', titleId: 'CUSA00041' }]);
+  p.fetchedAt = 1234;
+  p.loaded = true;
+  p.fetchSourceGames = async () => {
+    throw new Error('offline');
+  };
+
+  await p.refresh(true);
+
+  assert.equal(p.games.length, 1, 'previous games survive a transient failure');
+  assert.equal(p.fetchedAt, 1234, 'failed refresh must not look fresh for the whole TTL');
+});
+
+test('one failing source does not drop a succeeding source', async () => {
+  const p = new ArchiveProvider({ catalogs: [] });
+  p.sources = [
+    { id: 'bad', type: 'url', location: 'https://x/bad.json', label: 'bad', enabled: true },
+    { id: 'good', type: 'url', location: 'https://x/good.json', label: 'good', enabled: true },
+  ];
+  p._sourceGames.set('bad', [{ pkgUrl: 'https://x/old.pkg', title: 'Old', titleId: 'CUSA00042' }]);
+  p.fetchedAt = 1234;
+  p.loaded = true;
+  p.fetchSourceGames = async (s) => {
+    if (s.id === 'bad') throw new Error('offline');
+    return [{ pkgUrl: 'https://x/new.pkg', title: 'New', titleId: 'CUSA00043' }];
+  };
+
+  await p.refresh(true);
+
+  assert.deepEqual(
+    p.games.map((g) => g.pkgUrl).sort(),
+    ['https://x/new.pkg', 'https://x/old.pkg']
+  );
+  assert.notEqual(p.fetchedAt, 1234, 'a successful source advances freshness');
+});

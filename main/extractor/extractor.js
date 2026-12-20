@@ -340,8 +340,10 @@ class Extractor extends EventEmitter {
       const rarMatch = filename.match(/(.*)\.rar$/i);
       if (rarMatch) {
         const base = rarMatch[1];
-        const toDelete = files.filter(f => 
-          f === `${base}.rar` || /\.r\d{2,}$/i.test(f)
+        // Only this archive's volumes: other .rNN files in the folder belong
+        // to different archives and must survive.
+        const toDelete = files.filter(
+          (f) => f === `${base}.rar` || (f.startsWith(`${base}.r`) && /\.r\d+$/i.test(f))
         );
         for (const f of toDelete) {
           fs.unlinkSync(path.join(dir, f));

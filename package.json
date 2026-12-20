@@ -16,7 +16,7 @@
     "app:dev": "electron . --dev",
     "rebuild": "electron-builder install-app-deps",
     "dist": "electron-builder --linux AppImage --publish never",
-    "test": "node --test tests/settings.test.js tests/manager.test.js tests/archiveProvider.test.js",
+    "test": "node --test tests/settings.test.js tests/manager.test.js tests/archiveProvider.test.js tests/engine.test.js tests/context.test.js tests/extractor.test.js",
     "test:all": "npm test && npm --prefix renderer test",
     "typecheck": "npm --prefix renderer run typecheck",
     "format": "npx --yes prettier@3 --write site/ renderer/src/lib/ renderer/src/store/",

@@ -280,7 +280,7 @@ class ArchiveProvider {
   }
 
   // ── loading / merging ──────────────────────────────────────────
-  _merge() {
+  _merge(touchFetchedAt = true) {
     const seen = new Set();
     const merged = [];
     for (const s of this.sources) {
@@ -294,7 +294,7 @@ class ArchiveProvider {
     }
     merged.sort((a, b) => a.title.localeCompare(b.title));
     this.games = merged;
-    this.fetchedAt = Date.now();
+    if (touchFetchedAt) this.fetchedAt = Date.now();
     this.loaded = true;
   }
 
@@ -393,13 +393,14 @@ class ArchiveProvider {
       if (this.loadFromDisk()) return this.status();
       return this.status();
     }
-    this._sourceGames.clear();
+    let okSources = 0;
     for (const s of this.sources) {
       if (s.enabled === false) continue;
       try {
         const games = await this.fetchSourceGames(s);
         this._sourceGames.set(s.id, games);
         this.sourceState.set(s.id, { fetchedAt: Date.now(), count: games.length, error: null });
+        okSources++;
       } catch (err) {
         // isolate failures: keep previous games for this source if any
         const prev = this.sourceState.get(s.id) || {};
@@ -407,7 +408,9 @@ class ArchiveProvider {
         console.error(`[archive] source failed (${s.label}): ${err.message}`);
       }
     }
-    this._merge();
+    // A fully failed refresh keeps the old freshness window: it must stay
+    // stale so the next ensure() retries instead of trusting an empty result.
+    this._merge(okSources > 0);
     this.saveToDisk();
     console.error(`[archive] loaded ${this.games.length} games from ${this.sources.filter((s) => s.enabled !== false).length} source(s)`);
     return this.status();

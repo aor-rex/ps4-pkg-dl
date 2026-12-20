@@ -69,3 +69,21 @@ test('cancel of idle engine emits for persistence without slot math', async () =
   assert.deepEqual(events, [a]);
   inv(mgr, 1);
 });
+
+test('resumeAll goes through the slot gate instead of starting past the limit', async () => {
+  const mgr = makeManager(1);
+  const a = mgr.restorePaused({ url: 'https://x/a.pkg', destination: os.tmpdir(), label: 'a' });
+  const b = mgr.restorePaused({ url: 'https://x/b.pkg', destination: os.tmpdir(), label: 'b' });
+  for (const id of [a, b]) mgr.downloads.get(id).resume = async () => true;
+
+  mgr._acquire('slot-holder');
+  try {
+    await mgr.resumeAll();
+    assert.equal(mgr.activeCount, 1, 'no slot over-allocation');
+    assert.equal(mgr.activeIds.has(a), false);
+    assert.equal(mgr.queue.length, 2, 'both wait in the queue');
+  } finally {
+    mgr._release('slot-holder');
+  }
+  inv(mgr, 1);
+});

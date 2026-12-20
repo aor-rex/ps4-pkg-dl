@@ -115,8 +115,8 @@ function registerCatalogHandlers(ctx) {
     return ctx.archive.status();
   });
   ipcMain.handle('catalog:load', async (_e, { url }) => {
-    const status = await ctx.archive.loadUrl(url);
-    ctx.settings.set('catalogUrl', status.catalogUrl);
+    const status = await ctx.archive.addSource({ type: 'url', location: url });
+    ctx.syncSources();
     return status;
   });
   ipcMain.handle('catalog:refresh', async () => ctx.archive.refresh(true));
@@ -256,18 +256,15 @@ function registerDownloadHandlers(ctx) {
 function registerSettingsHandlers(ctx) {
   ipcMain.handle('settings:get', async () => maskSecrets(ctx.settings.getAll()));
   ipcMain.handle('settings:set', async (_e, partial) => {
-    for (const [k, v] of Object.entries(partial || {})) {
+    const patch = partial || {};
+    for (const [k, v] of Object.entries(patch)) {
       if (SECRET_KEYS.includes(k) && (v === undefined || v === '***set***')) continue;
       ctx.settings.set(k, v);
     }
     // NOTE: legacy single-source `catalogUrl` is intentionally NOT honored
     // here — writing it would replace the whole multi-source list. The
     // one-way migration in server/context.js remains the only path.
-    try {
-      if (ctx.syncNotificationPrefs) ctx.syncNotificationPrefs();
-    } catch (error) {
-      logIgnored(ctx, 'settings:set syncNotificationPrefs', error);
-    }
+    ctx.applySettingsPatch(patch);
     return maskSecrets(ctx.settings.getAll());
   });
   ipcMain.handle('settings:chooseDirectory', async () => {
