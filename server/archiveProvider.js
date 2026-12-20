@@ -69,6 +69,72 @@ function sourceIdFor(type, location) {
   return `src_${crypto.createHash('md5').update(`${type}:${String(location).trim()}`).digest('hex').slice(0, 8)}`;
 }
 
+// Representative-variant preference: common regions first, Unknown last,
+// anything else in between (then alphabetical by the dedupe pass's stability).
+const REGION_PRIORITY = ['USA', 'EUR', 'JAP'];
+
+function regionRank(region) {
+  const r = String(region || '').toUpperCase();
+  if (!r || r === 'UNKNOWN') return 100;
+  const i = REGION_PRIORITY.indexOf(r);
+  return i === -1 ? 50 : i;
+}
+
+function versionParts(version) {
+  const m = String(version || '').match(/\d+/g);
+  return m ? m.map(Number) : null;
+}
+
+/** Dotted versions compared numerically; non-numeric ("Unknown") sorts lowest. */
+function compareVersions(a, b) {
+  const pa = versionParts(a);
+  const pb = versionParts(b);
+  if (!pa && !pb) return 0;
+  if (!pa) return -1;
+  if (!pb) return 1;
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+/** Higher version wins; then a real cover; then the preferred region. */
+function pickPreferredVariant(current, candidate) {
+  const v = compareVersions(candidate.version, current.version);
+  if (v !== 0) return v > 0 ? candidate : current;
+  const hasCover = (g) => (g.cover || g.coverUrl ? 1 : 0);
+  if (hasCover(candidate) !== hasCover(current)) return hasCover(candidate) > hasCover(current) ? candidate : current;
+  const r = regionRank(candidate.region) - regionRank(current.region);
+  if (r !== 0) return r < 0 ? candidate : current;
+  return current;
+}
+
+/**
+ * One entry per CUSA id (its best variant), preserving order. Entries with a
+ * missing/UNKNOWN titleId are never collapsed. The full variant list stays in
+ * this.games, so the detail view still sees every region/version.
+ */
+function collapseVariants(games) {
+  const at = new Map(); // titleId -> index in out
+  const out = [];
+  for (const g of games) {
+    const id = String(g.titleId || '').toUpperCase();
+    if (!id || id === 'UNKNOWN') {
+      out.push(g);
+      continue;
+    }
+    const i = at.get(id);
+    if (i === undefined) {
+      at.set(id, out.length);
+      out.push(g);
+    } else {
+      out[i] = pickPreferredVariant(out[i], g);
+    }
+  }
+  return out;
+}
+
 function normalizeSource(s, index = 0) {
   const type = s.type === 'file' ? 'file' : 'url';
   const location = String(s.location || '').trim();
@@ -384,7 +450,7 @@ class ArchiveProvider {
   /**
    * List/search with pagination + filter + sort.
    */
-  async list({ q = '', region = '', page = 1, limit = 50, sort = 'title', order = 'asc', onlyIds = null, addedMap = null } = {}) {
+  async list({ q = '', region = '', page = 1, limit = 50, sort = 'title', order = 'asc', onlyIds = null, addedMap = null, groupVariants = true } = {}) {
     await this.ensure();
     let out = this.games;
     if (onlyIds) {
@@ -403,6 +469,10 @@ class ArchiveProvider {
     if (region) {
       out = out.filter((g) => g.region.toLowerCase() === region.toLowerCase());
     }
+    // One card per game: same CUSA from several sources/regions/versions
+    // collapses to the best variant before sorting and pagination, so
+    // `total` and page counts reflect unique games.
+    if (groupVariants) out = collapseVariants(out);
     const dir = order === 'desc' ? -1 : 1;
     out = [...out].sort((a, b) => {
       if (sort === 'size') return (a.sizeBytes - b.sizeBytes) * dir;
