@@ -261,7 +261,11 @@ function bootstrapContext() {
     if (settings.get('autoExtract') && archivePath && extractor.isArchive(archivePath)) {
       extractor
         .extract(archivePath)
-        .then(() => {
+        .then((result) => {
+          // extract() resolves {success:false} instead of rejecting on failure
+          if (!result || result.success === false) {
+            throw new Error((result && result.error) || 'extraction failed');
+          }
           try {
             notifications.sendExtractComplete(path.basename(archivePath), path.dirname(archivePath));
           } catch (error) {
@@ -466,17 +470,17 @@ function bootstrapContext() {
   function clearCache() {
     let metadataRows = 0;
     try {
-      metadataRows = ctx.metadata.clearCache();
+      metadataRows = metadata.clearCache();
     } catch (error) {
       logIgnored('clearCache metadata', error);
     }
     try {
-      ctx.backfill.state = ctx.backfill._freshState();
+      backfill.state = backfill._freshState();
     } catch (error) {
       logIgnored('clearCache backfill state', error);
     }
     try {
-      const p = ctx.backfill.statePath;
+      const p = backfill.statePath;
       if (p && fs.existsSync(p)) fs.unlinkSync(p);
     } catch (error) {
       logIgnored('clearCache state file', error);
@@ -485,19 +489,19 @@ function bootstrapContext() {
   }
 
   function cacheStats() {
-    let metadata = { enriched: 0, lowConfidence: 0, catalogTotal: 0 };
+    let metadataStats = { enriched: 0, lowConfidence: 0, catalogTotal: 0 };
     try {
-      metadata = ctx.metadata.stats(ctx.archive.games.length);
+      metadataStats = metadata.stats(archive.games.length);
     } catch (error) {
       logIgnored('cacheStats metadata', error);
     }
-    let backfill = null;
+    let backfillState = null;
     try {
-      backfill = ctx.backfill.snapshot();
+      backfillState = backfill.snapshot();
     } catch (error) {
       logIgnored('cacheStats backfill', error);
     }
-    return { metadata, backfill };
+    return { metadata: metadataStats, backfill: backfillState };
   }
 
   // Remove a download record but keep the game file on disk.
@@ -530,6 +534,39 @@ function bootstrapContext() {
     return { id, removed: true };
   }
 
+  /** Apply the runtime side effects of a settings patch (HTTP API + IPC share this). */
+  function applySettingsPatch(patch = {}) {
+    if (patch.catalogTtlHours) archive.ttlHours = patch.catalogTtlHours;
+    if (patch.iaCookie !== undefined && patch.iaCookie !== '***set***') {
+      try {
+        downloadManager.setDefaultHeaders(
+          patch.iaCookie && String(patch.iaCookie).trim() ? { Cookie: String(patch.iaCookie).trim() } : null
+        );
+      } catch (error) {
+        logIgnored('applySettingsPatch iaCookie', error);
+      }
+    }
+    if ((patch.rawgApiKey !== undefined && patch.rawgApiKey !== '***set***') || patch.metadataTtlDays) {
+      try {
+        metadata.refreshConfig();
+      } catch (error) {
+        logIgnored('applySettingsPatch metadata', error);
+      }
+    }
+    if (patch.maxConcurrentDownloads) {
+      try {
+        downloadManager.setMaxConcurrent(patch.maxConcurrentDownloads);
+      } catch (error) {
+        logIgnored('applySettingsPatch concurrency', error);
+      }
+    }
+    try {
+      syncNotificationPrefs();
+    } catch (error) {
+      logIgnored('applySettingsPatch notifications', error);
+    }
+  }
+
   // Rebuild tabs from history (fire-and-forget: sync boot stays fast).
   // Async rejections are logged — try/catch alone cannot catch them.
   void hydrateCompleted().catch((error) => logIgnored('boot hydrateCompleted', error));
@@ -556,6 +593,7 @@ function bootstrapContext() {
     hydrateInterrupted,
     clearCache,
     cacheStats,
+    applySettingsPatch,
   };
 }
 

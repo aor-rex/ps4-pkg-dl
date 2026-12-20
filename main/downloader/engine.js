@@ -84,18 +84,49 @@ class DownloadEngine extends EventEmitter {
       this.downloader.setMaxSpeed(this.speedLimit);
     }
     
+    this.bindDownloaderEvents();
+    
+    // Start the download
+    this.downloader.start().catch((err) => {
+      this.state = 'failed';
+      this.error = err.message;
+      this.emit('error', {
+        id: this.id,
+        error: err.message,
+        retryable: this.retries < this.retryCount,
+      });
+    });
+  }
+
+  /** Full path of the file being written, or null before the downloader knows it. */
+  downloadPath() {
+    try {
+      return (this.downloader && this.downloader.getDownloadPath()) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Wire events from the current downloader instance. Split out of start()
+   * so the handlers can be exercised against a stub downloader in tests.
+   */
+  bindDownloaderEvents() {
+    const downloader = this.downloader;
+
     // Event: Download started
-    this.downloader.on('start', () => {
+    downloader.on('start', () => {
       this.state = 'downloading';
+      const filePath = this.downloadPath();
       this.emit('start', {
         id: this.id,
         url: this.url,
-        filename: this.downloader.getDownloadPath(),
+        filename: filePath ? path.basename(filePath) : this.filename,
       });
     });
     
     // Event: Progress
-    this.downloader.on('progress', (stats) => {
+    downloader.on('progress', (stats) => {
       this.stats = {
         totalBytes: stats.total || 0,
         downloadedBytes: stats.downloaded || 0,
@@ -111,36 +142,37 @@ class DownloadEngine extends EventEmitter {
     });
     
     // Event: Download completed
-    this.downloader.on('end', (downloadStats) => {
+    downloader.on('end', (downloadStats) => {
       this.state = 'completed';
       this.endTime = Date.now();
       this.stats.percent = 100;
-      
-      const filePath = path.join(this.destination, this.downloader.getDownloadPath());
-      
+
+      // getDownloadPath() is already destination-joined; stats carry it too.
+      const filePath = (downloadStats && downloadStats.filePath) || this.downloadPath();
+
       this.emit('complete', {
         id: this.id,
         path: filePath,
-        filename: this.downloader.getDownloadPath(),
+        filename: (downloadStats && downloadStats.fileName) || (filePath ? path.basename(filePath) : null),
         size: downloadStats.totalSize,
         duration: this.endTime - this.startTime,
       });
     });
     
     // Event: Download paused
-    this.downloader.on('pause', () => {
+    downloader.on('pause', () => {
       this.state = 'paused';
       this.emit('paused', { id: this.id });
     });
     
     // Event: Download resumed
-    this.downloader.on('resume', () => {
+    downloader.on('resume', () => {
       this.state = 'downloading';
       this.emit('resumed', { id: this.id });
     });
     
     // Event: Error
-    this.downloader.on('error', (error) => {
+    downloader.on('error', (error) => {
       this.error = error.message;
       
       // Don't emit error if we're retrying
@@ -157,23 +189,12 @@ class DownloadEngine extends EventEmitter {
     });
     
     // Event: Download stopped (for cancel)
-    this.downloader.on('stop', () => {
+    downloader.on('stop', () => {
       // Only set to cancelled if explicitly cancelled, not on pause
       if (this.state !== 'paused') {
         this.state = 'cancelled';
         this.emit('cancelled', { id: this.id });
       }
-    });
-    
-    // Start the download
-    this.downloader.start().catch((err) => {
-      this.state = 'failed';
-      this.error = err.message;
-      this.emit('error', {
-        id: this.id,
-        error: err.message,
-        retryable: this.retries < this.retryCount,
-      });
     });
   }
   
@@ -229,8 +250,8 @@ class DownloadEngine extends EventEmitter {
       await this.downloader.stop();
       
       if (deleteFile) {
-        const filePath = path.join(this.destination, this.downloader.getDownloadPath());
-        if (fs.existsSync(filePath)) {
+        const filePath = this.downloadPath();
+        if (filePath && fs.existsSync(filePath)) {
           fs.unlinkSync(filePath);
         }
       }
@@ -271,11 +292,12 @@ class DownloadEngine extends EventEmitter {
    * Get current status
    */
   getStatus() {
+    const filePath = this.downloadPath();
     return {
       id: this.id,
       url: this.url,
       state: this.state,
-      filename: this.downloader ? this.downloader.getDownloadPath() : this.filename,
+      filename: filePath ? path.basename(filePath) : this.filename,
       stats: this.stats,
       retries: this.retries,
       error: this.error,

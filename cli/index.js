@@ -109,8 +109,8 @@ program
   .description('Validate + load a user-supplied games.json URL')
   .action(async (url) => {
     try {
-      const status = await ctx.archive.loadUrl(url);
-      ctx.settings.set('catalogUrl', status.catalogUrl);
+      const status = await ctx.archive.addSource({ type: 'url', location: url });
+      ctx.syncSources();
       console.log(`Catalog loaded: ${status.count} games`);
     } catch (err) {
       console.error(`Failed: ${err.message}`);

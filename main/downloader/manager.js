@@ -498,17 +498,14 @@ class DownloadManager extends EventEmitter {
   }
   
   /**
-   * Resume all paused downloads (up to max concurrent)
+   * Resume all paused downloads. Goes through resume() so slots are honored:
+   * free ones start now, the rest wait in the queue.
    */
   async resumeAll() {
     const results = [];
-    let resumed = 0;
-    
-    for (const [id, engine] of this.downloads) {
-      if (engine.state === 'paused' && resumed < this.maxConcurrent) {
-        results.push(await engine.resume());
-        resumed++;
-      }
+    for (const id of [...this.downloads.keys()]) {
+      const engine = this.downloads.get(id);
+      if (engine && engine.state === 'paused') results.push(await this.resume(id));
     }
     return results;
   }
