@@ -1,5 +1,17 @@
 # Changelog
 
+## [v1.1.0-beta.3] - 2026-12-21 (beta)
+
+Third beta toward v1.1.0: archive.org sign-in inside the app, plus fixes to catalog removal, download reporting, and cookie handling.
+
+### Features
+- Sign in to archive.org with your email and password in Settings → Library (desktop): the app keeps only the resulting session cookie and applies it to downloads immediately. The password is never saved. Manual cookie paste remains as a fallback.
+
+### Fixes
+- Removing a catalog source (and ignoring a title) from the confirm dialog now actually runs
+- Download rows show the real source and the failure reason instead of "Source: undefined"
+- archive.org cookies copied from DevTools (`name:"value"`) are normalized to `name=value`, so a valid session pasted in that shape works
+
 ## [v1.1.0-beta.2] - 2026-12-20 (beta)
 
 Second beta toward v1.1.0: one card per game in the library, a correctness pass across downloads and caching, and a redesigned landing page.
