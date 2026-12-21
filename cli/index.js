@@ -81,7 +81,7 @@ program
       console.error('PKG not found in catalog.');
       process.exit(1);
     }
-    const { id } = ctx.queuePkgDownload(entry);
+    const { id } = await ctx.queuePkgDownload(entry);
     console.log(`Queued: ${entry.title} (${entry.size}) — id ${id}`);
   });
 

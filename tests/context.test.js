@@ -32,3 +32,10 @@ test('clearCache really clears metadata rows (ctx is not undefined)', { skip }, 
   assert.equal(res.metadataRows, 2);
   assert.equal(db.prepare('SELECT COUNT(*) AS c FROM metadata').get().c, 0);
 });
+
+test('queuePkgDownload refuses catalog keys that are not direct URLs', { skip }, async () => {
+  await assert.rejects(
+    ctx.queuePkgDownload({ pkgUrl: 'd5ac3913-802b-4d68-9803-8f5c07c7640e' }),
+    /no direct download URL/
+  );
+});

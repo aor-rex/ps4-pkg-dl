@@ -223,7 +223,7 @@ function registerDownloadHandlers(ctx) {
     if (!entry) throw new Error('Provide pkgUrl, titleId, or id from the catalog');
     // Catalog entry wins where present; renderer-supplied metadata fills gaps.
     // `force` bypasses already-downloaded detection (explicit re-download).
-    return ctx.queuePkgDownload({
+    return await ctx.queuePkgDownload({
       ...entry,
       title: entry.title || gameTitle || label || null,
       label: label || entry.label || null,

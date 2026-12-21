@@ -228,7 +228,14 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
-    throw new Error(`API ${res.status}: ${body || res.statusText}`);
+    let message = body || res.statusText;
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed && parsed.error) message = String(parsed.error);
+    } catch {
+      /* plain-text error body */
+    }
+    throw new Error(message);
   }
   return res.json() as Promise<T>;
 }

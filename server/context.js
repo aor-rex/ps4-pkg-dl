@@ -15,6 +15,7 @@ const { NotificationManager } = require('../main/notifications');
 const { ArchiveProvider } = require('./archiveProvider');
 const { normalizeCookieHeader } = require('./cookies');
 const { signInToArchive } = require('./auth');
+const { checkPkgUrl, clearAvailabilityCache } = require('./availability');
 
 function bootstrapContext() {
   dbManager.initialize();
@@ -333,7 +334,7 @@ function bootstrapContext() {
    * Queue a direct PKG download. No mirror resolving — archive.org URLs are direct.
    * @param {{pkgUrl,titleId,title,filename,sizeBytes}} input
    */
-  function queuePkgDownload(input = {}) {
+  async function queuePkgDownload(input = {}) {
     const { pkgUrl, title, titleId, filename, cover, region, version, size, force, source } = input;
     if (!pkgUrl) throw new Error('pkgUrl is required');
     // Already live? Return the existing job instead of a duplicate.
@@ -357,6 +358,10 @@ function bootstrapContext() {
         logIgnored('queuePkgDownload completed lookup', error);
       }
     }
+    // One cheap probe before queueing: refuse dead/no-URL entries with a
+    // readable reason instead of letting the user watch a doomed download.
+    const availability = await checkPkgUrl(pkgUrl, { headers: iaHeaders(settings.get('iaCookie')) });
+    if (availability.blocked) throw new Error(availability.reason);
     let destination = settings.getDownloadDir();
     if (settings.get('createSubfolder') && title) {
       destination = safeSubdir(destination, title);
@@ -548,6 +553,7 @@ function bootstrapContext() {
     const { cookie, screenname } = await signInToArchive({ email, password });
     settings.set('iaCookie', cookie);
     downloadManager.setDefaultHeaders(iaHeaders(cookie));
+    clearAvailabilityCache();
     return { ok: true, screenname, cookieSet: true };
   }
 
@@ -556,6 +562,7 @@ function bootstrapContext() {
     if (patch.iaCookie !== undefined && patch.iaCookie !== '***set***') {
       try {
         downloadManager.setDefaultHeaders(iaHeaders(patch.iaCookie));
+        clearAvailabilityCache(); // past 401s must not stick to the next attempt
       } catch (error) {
         logIgnored('applySettingsPatch iaCookie', error);
       }

@@ -388,7 +388,7 @@ function createApp(ctx) {
         entry = variants[0]; // first variant; client can specify exact pkgUrl
       } else if (id) entry = await ctx.archive.getById(id);
       if (!entry) return res.status(400).json({ error: 'Provide pkgUrl, titleId, or id from the catalog' });
-      const result = ctx.queuePkgDownload({
+      const result = await ctx.queuePkgDownload({
         pkgUrl: entry.pkgUrl,
         title: entry.title,
         titleId: entry.titleId,

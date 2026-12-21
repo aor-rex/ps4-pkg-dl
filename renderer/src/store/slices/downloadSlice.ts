@@ -75,8 +75,9 @@ export const createDownloadSlice: StateCreator<AppState, [], [], DownloadSlice> 
       return;
     }
     addToast('info', `Queueing ${mirror.host} download...`);
-    const res = await tryLive((api) =>
-      api.addDownload({
+    let res: { id: string; alreadyQueued?: boolean; alreadyCompleted?: boolean; title?: string | null } | null = null;
+    try {
+      res = await backend.addDownload({
         pkgUrl: mirror.url,
         titleId: game?.slug,
         label: `${game?.title || 'Game'} - ${fileType}`,
@@ -89,8 +90,12 @@ export const createDownloadSlice: StateCreator<AppState, [], [], DownloadSlice> 
         cover: game?.cover,
         gameId: game?.id ?? null,
         force,
-      })
-    );
+      });
+    } catch (err) {
+      // Keep the backend's reason (dead PKG, login required, …) visible.
+      addToast('error', err instanceof Error ? err.message : 'Failed to queue download');
+      return;
+    }
     if (res?.alreadyCompleted) {
       addToast('success', `Already downloaded${res.title ? ` — ${res.title}` : ''}`);
       showCompleted();
