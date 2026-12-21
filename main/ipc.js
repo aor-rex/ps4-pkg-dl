@@ -255,6 +255,7 @@ function registerDownloadHandlers(ctx) {
 
 function registerSettingsHandlers(ctx) {
   ipcMain.handle('settings:get', async () => maskSecrets(ctx.settings.getAll()));
+  ipcMain.handle('settings:signIn', async (_e, { email, password } = {}) => ctx.signIn(email, password));
   ipcMain.handle('settings:set', async (_e, partial) => {
     const patch = partial || {};
     for (const [k, v] of Object.entries(patch)) {

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '../../../store/appStore';
+import { backend } from '../../../lib/backend';
 import { Toggle, inputStyle, btnStyle } from './controls';
 
 export function LibrarySettings() {
@@ -14,6 +15,9 @@ export function LibrarySettings() {
   const [url, setUrl] = useState('');
   const [adding, setAdding] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -68,6 +72,24 @@ export function LibrarySettings() {
     setConfirmDialogMessage(`Remove catalog source "${label}"? Its games leave the library (metadata already saved stays).`);
     setConfirmDialogOnConfirm(() => void withBusy(id, () => removeCatalogSource(id)));
     setConfirmDialogOpen(true);
+  };
+
+  const handleSignIn = async () => {
+    if (!backend?.signIn) {
+      addToast('info', 'Sign-in is available in the desktop app');
+      return;
+    }
+    setSigningIn(true);
+    try {
+      const res = await backend.signIn(email.trim(), password);
+      setPassword('');
+      setSettings({ iaCookie: '***set***' });
+      addToast('success', res.screenname ? `Signed in as ${res.screenname}` : 'Signed in to archive.org');
+    } catch (err) {
+      addToast('error', err instanceof Error ? err.message : 'Sign-in failed');
+    } finally {
+      setSigningIn(false);
+    }
   };
 
   const running = backfill?.status === 'running';
@@ -191,16 +213,43 @@ export function LibrarySettings() {
       {/* 3. archive.org login (for login-gated items) */}
       <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '8px' }}>3. archive.org login</h3>
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '12px', maxWidth: '100%' }}>
-        Log in at archive.org in your browser, copy the <code>logged-in-user</code> and <code>logged-in-sig</code> cookies (DevTools → Application → Cookies),
-        and paste them here as <code>logged-in-user=...; logged-in-sig=...</code>. These cookies are required for login-gated items.
+        Sign in with your archive.org account below, or paste the <code>logged-in-user</code> and <code>logged-in-sig</code> cookies manually (DevTools → Application → Cookies) as <code>logged-in-user=...; logged-in-sig=...</code>. These cookies are required for login-gated items.
         {settings.iaCookie === '***set***' || (settings.iaCookie || '').trim()
           ? 'Cookie is set.'
           : 'Public items still download fine.'}
       </p>
       <div style={{ marginBottom: '24px', maxWidth: '100%' }}>
+        {backend?.signIn && (
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              type="email"
+              placeholder="archive.org email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={{ ...inputStyle, width: 'auto', flex: '1 1 220px' }}
+            />
+            <input
+              type="password"
+              placeholder="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void handleSignIn(); }}
+              style={{ ...inputStyle, width: 'auto', flex: '1 1 160px' }}
+            />
+            <button
+              onClick={() => void handleSignIn()}
+              disabled={signingIn || !email.trim() || !password}
+              style={btnStyle(true)}
+            >
+              {signingIn ? 'Signing in…' : 'Sign in'}
+            </button>
+          </div>
+        )}
         <input
           type="password"
-          placeholder="logged-in-user=...; logged-in-sig=..."
+          placeholder="or paste: logged-in-user=...; logged-in-sig=..."
           value={settings.iaCookie === '***set***' ? '' : (settings.iaCookie || '')}
           onChange={(e) => {
             setSettings({ iaCookie: e.target.value });

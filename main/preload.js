@@ -58,6 +58,7 @@ contextBridge.exposeInMainWorld('ps4dl', {
   // Settings
   getSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (partial) => ipcRenderer.invoke('settings:set', partial),
+  signIn: (email, password) => ipcRenderer.invoke('settings:signIn', { email, password }),
   chooseDirectory: () => ipcRenderer.invoke('settings:chooseDirectory'),
 
   // System / history

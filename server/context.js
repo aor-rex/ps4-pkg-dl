@@ -14,6 +14,7 @@ const { Extractor } = require('../main/extractor/extractor');
 const { NotificationManager } = require('../main/notifications');
 const { ArchiveProvider } = require('./archiveProvider');
 const { normalizeCookieHeader } = require('./cookies');
+const { signInToArchive } = require('./auth');
 
 function bootstrapContext() {
   dbManager.initialize();
@@ -539,8 +540,18 @@ function bootstrapContext() {
     return { id, removed: true };
   }
 
-  /** Apply the runtime side effects of a settings patch (HTTP API + IPC share this). */
-  function applySettingsPatch(patch = {}) {
+  /**
+   * Sign in to archive.org with email/password, persist the resulting cookie
+   * and apply it to the downloader immediately. The password is never stored.
+   */
+  async function signIn(email, password) {
+    const { cookie, screenname } = await signInToArchive({ email, password });
+    settings.set('iaCookie', cookie);
+    downloadManager.setDefaultHeaders(iaHeaders(cookie));
+    return { ok: true, screenname, cookieSet: true };
+  }
+
+  /** Apply the runtime side effects of a settings patch (HTTP API + IPC share this). */  function applySettingsPatch(patch = {}) {
     if (patch.catalogTtlHours) archive.ttlHours = patch.catalogTtlHours;
     if (patch.iaCookie !== undefined && patch.iaCookie !== '***set***') {
       try {
@@ -597,6 +608,7 @@ function bootstrapContext() {
     clearCache,
     cacheStats,
     applySettingsPatch,
+    signIn,
   };
 }
 

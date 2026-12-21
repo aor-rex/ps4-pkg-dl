@@ -197,6 +197,7 @@ interface Ps4DlApi {
   onDownloadsSnapshot(cb: (list: UiDownload[]) => void): () => void;
   getSettings(): Promise<Record<string, unknown>>;
   updateSettings(partial: Record<string, unknown>): Promise<Record<string, unknown>>;
+  signIn(email: string, password: string): Promise<{ ok: boolean; screenname?: string | null; cookieSet?: boolean }>;
   chooseDirectory(): Promise<string | null>;
   systemCheck(): Promise<{ ytdlp?: { available?: boolean; version?: string; error?: string } } | null>;
   cacheStats(): Promise<Record<string, unknown>>;
